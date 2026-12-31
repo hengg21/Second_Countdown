@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Countdown to 2027</title>
+<meta name="claude:search" content="An animated New Year countdown to 2027 with days, hours, minutes and seconds. Fireworks burst above a city skyline with lit windows, with a bigger show at midnight.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--sky:#000000;--low:#070b1a;--ink:#fff6e5;--gold:#ffc857}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0;height:100%}
+body{background:linear-gradient(var(--sky),var(--low)) var(--sky);color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;text-align:center;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+main{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-start;padding-top:8vh!important;align-items:center;gap:2rem;padding:1rem}
+h1{margin:0;font-size:clamp(2.2rem,9vw,5rem);font-weight:800;color:var(--gold);line-height:1.1}
+#clock{display:flex;gap:clamp(.8rem,4vw,2.5rem)}
+b{display:block;font-size:clamp(2.6rem,13vw,7rem);font-weight:800;font-variant-numeric:tabular-nums}
+b.tick{animation:pop .4s ease-out}
+@keyframes pop{from{transform:scale(1.18);color:var(--gold)}}
+button{font:inherit;padding:.7rem 1.4rem;border-radius:99px;border:2px solid var(--gold);background:none;color:var(--ink);cursor:pointer}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){b.tick{animation:none}}
+</style>
+</head>
+<body>
+<canvas></canvas>
+<main>
+<h1 id="title">Countdown to 2027</h1>
+<div id="clock">
+<div><b id="d">0</b>days</div><div><b id="h">00</b>hours</div><div><b id="m">00</b>min</div><div><b id="s">00</b>sec</div>
+</div>
+<button id="btn">Preview midnight</button>
+</main>
+<script>
+const target = new Date(2027, 0, 1).getTime(); // your device's local midnight
+const $ = id => document.getElementById(id);
+let party = false;
+
+function set(id, v) {
+  const el = $(id), t = id === 'd' ? String(v) : String(v).padStart(2, '0');
+  if (el.textContent === t) return;
+  el.textContent = t;
+  el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+}
+function show(on) {
+  party = on;
+  $('title').textContent = on ? 'Happy New Year 2027! 🎉' : 'Countdown to 2027';
+  $('clock').hidden = on;
+}
+function update() {
+  const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+  set('d', Math.floor(left / 86400));
+  set('h', Math.floor(left / 3600) % 24);
+  set('m', Math.floor(left / 60) % 60);
+  set('s', left % 60);
+  if (left === 0) { show(true); $('btn').hidden = true; }
+}
+$('btn').onclick = () => {
+  show(!party);
+  $('btn').textContent = party ? 'Back to countdown' : 'Preview midnight';
+};
+update();
+setInterval(update, 250);
+
+const c = document.querySelector('canvas'), x = c.getContext('2d');
+let sparks = [], last = 0;
+function size() { c.width = innerWidth; c.height = innerHeight; }
+addEventListener('resize', size); size();
+
+let town = [];
+function build() {
+  town = [];
+  for (let bx = 0; bx < innerWidth; ) {
+    const w = 40 + Math.random() * 50, h = innerHeight * (.12 + Math.random() * .25), lit = [];
+    for (let wy = 10; wy < h - 8; wy += 16)
+      for (let wx = 7; wx < w - 10; wx += 13) if (Math.random() < .2) lit.push([wx, wy]);
+    town.push({ x: bx, w, h, lit }); bx += w + 3;
+  }
+}
+addEventListener('resize', build); build();
+function city() {
+  for (const b of town) {
+    const top = c.height - b.h;
+    x.fillStyle = '#04050a'; x.fillRect(b.x, top, b.w, b.h);
+    x.fillStyle = '#8a7234';
+    for (const [wx, wy] of b.lit) x.fillRect(b.x + wx, top + wy, 5, 7);
+  }
+}
+let rockets = [], shots = 0;
+function burst() { // launch a rocket
+  rockets.push({ x: c.width * (.1 + Math.random() * .8), y: c.height, goal: c.height * (.1 + Math.random() * .45) });
+}
+function explode(px, py) {
+  const ring = shots++ % 2, hue = ring ? Math.random() * 360 : 42, n = ring ? 48 : 90;
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, v = ring ? 4 : Math.random() * 3.5 + .5;
+    sparks.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, hue,
+      fade: ring ? .014 : .007, g: ring ? .02 : .045 });
+  }
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function draw(now) {
+  x.clearRect(0, 0, c.width, c.height);
+  if (!calm && now - last > (party ? 260 : 1100)) { burst(); last = now; }
+  x.lineCap = 'round'; x.lineWidth = 2.2;
+  rockets = rockets.filter(r => {
+    r.y -= c.height * .012;
+    x.strokeStyle = '#ffe9b0'; x.beginPath(); x.moveTo(r.x, r.y); x.lineTo(r.x, r.y + 18); x.stroke();
+    if (r.y > r.goal) return true;
+    explode(r.x, r.y); return false;
+  });
+  sparks = sparks.filter(p => (p.life -= p.fade) > 0);
+  for (const p of sparks) {
+    p.x += p.vx; p.y += p.vy; p.vx *= .975; p.vy = p.vy * .975 + p.g;
+    x.strokeStyle = `hsla(${p.hue},100%,68%,${p.life})`;
+    x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * 5, p.y - p.vy * 5 - 1); x.stroke();
+  }
+  city();
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
